@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  body {
+    background-color: #0b0e11;
+    color: #e2e8f0;
+    margin: 0;
+    overflow-x: hidden;
+  }
+}
+
+.font-display {
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+}
+
+.font-mono-tech {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Charcoal-obsidian hacker radial backdrop matching holographic mint-cyan aesthetic */
+.cockpit-grid {
+  background-color: #0b0e11;
+  background-image:
+    radial-gradient(ellipse 68% 58% at 38% 48%, rgba(45, 212, 191, 0.09), rgba(24, 30, 34, 0.55) 48%, rgba(9, 12, 14, 0.96) 100%),
+    linear-gradient(to right, rgba(94, 234, 212, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(94, 234, 212, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 42px 42px, 42px 42px;
+}
+
+/* Custom sleek scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(15, 20, 24, 0.55);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(94, 234, 212, 0.25);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(94, 234, 212, 0.45);
+}
