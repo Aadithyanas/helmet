@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { supabase } from '../lib/supabase';
 
 export const DEFAULT_ESP32_IP = '10.166.78.140';
 export const DEFAULT_ALCOHOL_THRESHOLD = 2000;
@@ -11,10 +12,10 @@ export const INITIAL_HELMET_DATA = {
   helmetWorn: false,
   alcoholRaw: 0,
   alcoholDetected: false,
-  accelMag: 9800,
-  gyroMag: 120,
+  accelMag: 0,
+  gyroMag: 0,
   accidentDetected: false,
-  status: 'AWAITING TELEMETRY',
+  status: 'Waiting for helmet...',
 };
 
 const MAX_HISTORY_POINTS = 32;
@@ -30,12 +31,15 @@ function normalizeEndpoint(ipInput) {
 function sanitizePayload(raw) {
   const touch1 = Boolean(raw?.touch1);
   const touch2 = Boolean(raw?.touch2);
-  const helmetWorn = Boolean(raw?.helmetWorn);
-  const alcoholRaw = Number.isFinite(Number(raw?.alcoholRaw)) ? Number(raw.alcoholRaw) : 0;
-  const alcoholDetected = Boolean(raw?.alcoholDetected);
-  const accelMag = Number.isFinite(Number(raw?.accelMag)) ? Number(raw.accelMag) : 0;
-  const gyroMag = Number.isFinite(Number(raw?.gyroMag)) ? Number(raw.gyroMag) : 0;
-  const accidentDetected = Boolean(raw?.accidentDetected);
+  const helmetWorn = Boolean(raw?.helmetWorn ?? raw?.helmet_worn);
+  const rawAlcohol = raw?.alcoholRaw ?? raw?.alcohol_raw;
+  const alcoholRaw = Number.isFinite(Number(rawAlcohol)) ? Number(rawAlcohol) : 0;
+  const alcoholDetected = Boolean(raw?.alcoholDetected ?? raw?.alcohol_detected);
+  const rawAccel = raw?.accelMag ?? raw?.accel_mag;
+  const accelMag = Number.isFinite(Number(rawAccel)) ? Number(rawAccel) : 0;
+  const rawGyro = raw?.gyroMag ?? raw?.gyro_mag;
+  const gyroMag = Number.isFinite(Number(rawGyro)) ? Number(rawGyro) : 0;
+  const accidentDetected = Boolean(raw?.accidentDetected ?? raw?.accident_detected);
   const status =
     typeof raw?.status === 'string' && raw.status.trim().length > 0
       ? raw.status.trim()
@@ -78,16 +82,18 @@ function computeDemoStatus({ touch1, touch2, helmetWorn, alcoholDetected, accide
 }
 
 export function useHelmetData() {
+  const [dataSource, setDataSource] = useState('SUPABASE'); // 'SUPABASE' | 'LOCAL'
   const [ipAddress, setIpAddress] = useState(DEFAULT_ESP32_IP);
   const [activeIp, setActiveIp] = useState(DEFAULT_ESP32_IP);
   const [demoMode, setDemoMode] = useState(false);
   const [connectionState, setConnectionState] = useState('DISCONNECTED'); // 'LIVE' | 'DISCONNECTED' | 'DEMO'
   const [lastError, setLastError] = useState(null);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState(null);
   const [alcoholThreshold, setAlcoholThreshold] = useState(DEFAULT_ALCOHOL_THRESHOLD);
 
   const [data, setData] = useState(INITIAL_HELMET_DATA);
   const [motionHistory, setMotionHistory] = useState(() =>
-    Array.from({ length: 16 }, () => ({ accelMag: 9800, gyroMag: 120 }))
+    Array.from({ length: 16 }, () => ({ accelMag: 0, gyroMag: 0 }))
   );
   const [eventLog, setEventLog] = useState([]);
 
@@ -136,7 +142,7 @@ export function useHelmetData() {
   }, []);
 
   const commitIfChanged = useCallback(
-    (candidate) => {
+    (candidate, forceTimestamp = false) => {
       const next = sanitizePayload(candidate);
       const prev = prevPayloadRef.current;
 
@@ -151,26 +157,90 @@ export function useHelmetData() {
         prev.accidentDetected !== next.accidentDetected ||
         prev.status !== next.status;
 
-      if (!hasChanged) return false;
+      if (!hasChanged && !forceTimestamp) return false;
 
-      appendMajorEvents(prev, next);
-      prevPayloadRef.current = next;
-      setData(next);
-      setMotionHistory((hist) =>
-        [...hist, { accelMag: next.accelMag, gyroMag: next.gyroMag }].slice(-MAX_HISTORY_POINTS)
-      );
+      if (hasChanged) {
+        appendMajorEvents(prev, next);
+        prevPayloadRef.current = next;
+        setData(next);
+        setMotionHistory((hist) =>
+          [...hist, { accelMag: next.accelMag, gyroMag: next.gyroMag }].slice(-MAX_HISTORY_POINTS)
+        );
+      }
+      setLastUpdatedAt(candidate?.updated_at || new Date().toISOString());
       return true;
     },
     [appendMajorEvents]
   );
 
-  // Live ESP32 polling loop (every 500ms) when Demo Mode is off
+  // Supabase Realtime subscription over HTTPS (works on Vercel and localhost)
   useEffect(() => {
-    if (demoMode) {
-      setConnectionState('DEMO');
-      setLastError(null);
-      return undefined;
-    }
+    if (demoMode || dataSource !== 'SUPABASE') return undefined;
+
+    let isCancelled = false;
+
+    const loadInitialRow = async () => {
+      try {
+        const { data: row, error } = await supabase
+          .from('helmet_status')
+          .select('*')
+          .eq('id', 1)
+          .single();
+
+        if (isCancelled) return;
+        if (error) throw error;
+
+        if (row) {
+          setConnectionState('LIVE');
+          setLastError(null);
+          commitIfChanged(row, true);
+        }
+      } catch (err) {
+        if (isCancelled) return;
+        setConnectionState('DISCONNECTED');
+        setLastError(err?.message || 'Failed to read helmet_status');
+      }
+    };
+
+    loadInitialRow();
+
+    const channel = supabase
+      .channel('helmet_status_row_1')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'helmet_status',
+          filter: 'id=eq.1',
+        },
+        (payload) => {
+          if (isCancelled || !payload?.new) return;
+          setConnectionState('LIVE');
+          setLastError(null);
+          commitIfChanged(payload.new, true);
+        }
+      )
+      .subscribe((status, err) => {
+        if (isCancelled) return;
+        if (status === 'SUBSCRIBED') {
+          setConnectionState('LIVE');
+          setLastError(null);
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          setConnectionState('DISCONNECTED');
+          setLastError(err?.message || `Realtime ${status.toLowerCase()}`);
+        }
+      });
+
+    return () => {
+      isCancelled = true;
+      supabase.removeChannel(channel);
+    };
+  }, [dataSource, demoMode, commitIfChanged]);
+
+  // Optional direct LAN ESP32 HTTP polling loop (for local HTTP development only)
+  useEffect(() => {
+    if (demoMode || dataSource !== 'LOCAL') return undefined;
 
     let isCancelled = false;
     let inFlight = false;
@@ -198,7 +268,7 @@ export function useHelmetData() {
 
         setConnectionState('LIVE');
         setLastError(null);
-        commitIfChanged(json);
+        commitIfChanged(json, true);
       } catch (err) {
         if (isCancelled) return;
         setConnectionState('DISCONNECTED');
@@ -216,7 +286,15 @@ export function useHelmetData() {
       isCancelled = true;
       clearInterval(intervalId);
     };
-  }, [activeIp, demoMode, commitIfChanged]);
+  }, [activeIp, dataSource, demoMode, commitIfChanged]);
+
+  // Sync Demo Mode connectionState badge
+  useEffect(() => {
+    if (demoMode) {
+      setConnectionState('DEMO');
+      setLastError(null);
+    }
+  }, [demoMode]);
 
   // Cleanup spike timer on unmount
   useEffect(() => {
@@ -225,11 +303,18 @@ export function useHelmetData() {
     };
   }, []);
 
+  const switchToSupabase = useCallback(() => {
+    setDataSource('SUPABASE');
+    setDemoMode(false);
+    setLastError(null);
+  }, []);
+
   const connectToIp = useCallback(
     (customIp) => {
       const target = (customIp ?? ipAddress).trim() || DEFAULT_ESP32_IP;
       setIpAddress(target);
       setActiveIp(target);
+      setDataSource('LOCAL');
       setDemoMode(false);
     },
     [ipAddress]
@@ -242,7 +327,6 @@ export function useHelmetData() {
         if (nextMode) {
           setConnectionState('DEMO');
           setLastError(null);
-          // Initialize demo state cleanly into Ready / Helmet Worn
           const initialDemo = {
             touch1: true,
             touch2: true,
@@ -391,6 +475,8 @@ export function useHelmetData() {
   }, []);
 
   return {
+    dataSource,
+    switchToSupabase,
     ipAddress,
     setIpAddress,
     activeIp,
@@ -399,6 +485,7 @@ export function useHelmetData() {
     toggleDemoMode,
     connectionState,
     lastError,
+    lastUpdatedAt,
     data,
     motionHistory,
     eventLog,

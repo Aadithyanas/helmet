@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Activity,
   AlertTriangle,
+  Cloud,
   Cpu,
   Flame,
   Play,
@@ -67,6 +68,8 @@ function getAlertAppearance(data) {
 
 export default function App() {
   const {
+    dataSource,
+    switchToSupabase,
     ipAddress,
     setIpAddress,
     activeIp,
@@ -95,10 +98,10 @@ export default function App() {
   const badgeConfig =
     connectionState === 'LIVE'
       ? {
-          text: 'LIVE',
+          text: dataSource === 'SUPABASE' ? 'LIVE • CLOUD' : 'LIVE • LAN',
           classes: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
           dot: 'bg-emerald-400',
-          Icon: Wifi,
+          Icon: dataSource === 'SUPABASE' ? Cloud : Wifi,
         }
       : connectionState === 'DEMO'
         ? {
@@ -122,30 +125,89 @@ export default function App() {
       <MatrixRain className="fixed inset-0 z-0 h-full w-full opacity-35" />
 
       {/* Top Navigation & Connection Bar */}
-      <header className="sticky top-0 z-30 border-b border-teal-400/15 bg-[#0b0e11]/85 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-[1680px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          {/* Brand Title */}
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-teal-400/35 bg-gradient-to-br from-teal-400/20 to-emerald-500/10 text-teal-300 shadow-[0_0_20px_-5px_rgba(94,234,212,0.5)]">
-              <Cpu className="h-5 w-5" />
+      <header className="z-30 border-b border-teal-400/15 bg-[#0b0e11]/85 backdrop-blur-xl md:sticky md:top-0">
+        <div className="mx-auto flex max-w-[1680px] flex-col gap-2.5 px-3 py-2.5 sm:px-6 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-3 md:py-3">
+          {/* Brand Title + Mobile Live Badge */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-teal-400/35 bg-gradient-to-br from-teal-400/20 to-emerald-500/10 text-teal-300 shadow-[0_0_20px_-5px_rgba(94,234,212,0.5)] sm:h-10 sm:w-10">
+                <Cpu className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
+              </div>
+              <div className="min-w-0">
+                <h1 className="font-display truncate text-sm font-bold tracking-tight text-white sm:text-lg">
+                  Smart Helmet AI Telemetry
+                </h1>
+                <p className="truncate text-[10px] text-teal-200/70 sm:text-[11px]">
+                  {demoMode
+                    ? 'Interactive Demo Simulator'
+                    : dataSource === 'SUPABASE'
+                      ? 'Supabase Realtime HTTPS • Live Stream'
+                      : `ESP32 Direct LAN • http://${activeIp}/data`}
+                </p>
+              </div>
             </div>
-            <div>
-              <h1 className="font-display text-base font-bold tracking-tight text-white sm:text-lg">
-                Smart Helmet AI Telemetry
-              </h1>
-              <p className="text-[11px] text-teal-200/70">
-                ESP32 Edge Sensor Cockpit &bull; 500ms Live Polling
-              </p>
+
+            {/* Mobile-only compact status badge */}
+            <div
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold tracking-wider md:hidden ${badgeConfig.classes}`}
+            >
+              <span className="relative flex h-2 w-2">
+                {connectionState !== 'DISCONNECTED' && (
+                  <span
+                    className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${badgeConfig.dot}`}
+                  />
+                )}
+                <span className={`relative inline-flex h-2 w-2 rounded-full ${badgeConfig.dot}`} />
+              </span>
+              <span className="font-mono-tech">{badgeConfig.text}</span>
             </div>
           </div>
 
           {/* Connection Controls */}
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+            {/* Supabase Cloud Realtime Button (default for Vercel HTTPS) */}
+            <button
+              type="button"
+              onClick={switchToSupabase}
+              className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition active:scale-95 sm:flex-none sm:px-3.5 ${
+                dataSource === 'SUPABASE' && !demoMode
+                  ? 'border-teal-400/50 bg-teal-400/20 text-teal-200 shadow-[0_0_20px_-6px_rgba(94,234,212,0.5)]'
+                  : 'border-white/10 bg-[#111619]/90 text-slate-300 hover:border-teal-400/30 hover:text-white'
+              }`}
+              title="Use Supabase Realtime over HTTPS (recommended for Vercel)"
+            >
+              <Cloud className="h-3.5 w-3.5 shrink-0" />
+              <span>Supabase Cloud</span>
+            </button>
+
+            {/* Demo Mode Toggle */}
+            <button
+              type="button"
+              onClick={() => toggleDemoMode()}
+              className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition active:scale-95 sm:flex-none sm:px-3.5 ${
+                demoMode
+                  ? 'border-teal-400/50 bg-teal-400/20 text-teal-200 shadow-[0_0_20px_-6px_rgba(94,234,212,0.55)]'
+                  : 'border-white/10 bg-[#111619]/90 text-slate-300 hover:border-teal-400/30 hover:text-white'
+              }`}
+            >
+              <Sliders className="h-3.5 w-3.5 shrink-0" />
+              <span>Demo Mode</span>
+              <span
+                className={`ml-0.5 inline-block h-2 w-2 rounded-full ${
+                  demoMode ? 'bg-teal-300' : 'bg-slate-600'
+                }`}
+              />
+            </button>
+
             <form
               onSubmit={handleIpSubmit}
-              className="flex items-center rounded-xl border border-teal-400/15 bg-[#111619]/90 p-1 focus-within:border-teal-400/50"
+              className={`flex w-full items-center rounded-xl border p-1 transition sm:w-auto ${
+                dataSource === 'LOCAL' && !demoMode
+                  ? 'border-teal-400/50 bg-[#111619]/90'
+                  : 'border-teal-400/15 bg-[#111619]/90 focus-within:border-teal-400/50'
+              }`}
             >
-              <span className="pl-2.5 pr-1 text-xs font-medium text-slate-500 select-none">
+              <span className="pl-2 pr-1 text-[11px] font-medium text-slate-500 select-none sm:pl-2.5 sm:text-xs">
                 http://
               </span>
               <input
@@ -154,42 +216,25 @@ export default function App() {
                 onChange={(e) => setIpAddress(e.target.value)}
                 placeholder="10.166.78.140"
                 aria-label="ESP32 IP Address"
-                className="font-mono-tech w-32 bg-transparent py-1 text-xs text-slate-100 outline-none sm:w-36"
+                className="font-mono-tech min-w-0 flex-1 bg-transparent py-1 text-xs text-slate-100 outline-none sm:w-32 sm:flex-none"
               />
-              <span className="pr-2 text-xs text-slate-500 select-none">/data</span>
+              <span className="pr-2 text-[11px] text-slate-500 select-none sm:text-xs">/data</span>
               <button
                 type="submit"
-                className="rounded-lg bg-teal-400/20 px-3 py-1.5 text-xs font-semibold text-teal-200 transition hover:bg-teal-400/30 active:scale-95"
+                className="shrink-0 rounded-lg bg-teal-400/20 px-2.5 py-1.5 text-xs font-semibold text-teal-200 transition hover:bg-teal-400/30 active:scale-95 sm:px-3"
               >
-                Connect
+                LAN Poll
               </button>
             </form>
 
-            {/* Demo Mode Toggle */}
-            <button
-              type="button"
-              onClick={() => toggleDemoMode()}
-              className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition active:scale-95 ${
-                demoMode
-                  ? 'border-teal-400/50 bg-teal-400/20 text-teal-200 shadow-[0_0_20px_-6px_rgba(94,234,212,0.55)]'
-                  : 'border-white/10 bg-[#111619]/90 text-slate-300 hover:border-teal-400/30 hover:text-white'
-              }`}
-            >
-              <Sliders className="h-3.5 w-3.5" />
-              Demo Mode
-              <span
-                className={`ml-0.5 inline-block h-2 w-2 rounded-full ${
-                  demoMode ? 'bg-teal-300' : 'bg-slate-600'
-                }`}
-              />
-            </button>
-
-            {/* Live Status Badge */}
+            {/* Desktop Live Status Badge */}
             <div
-              className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold tracking-wider ${badgeConfig.classes}`}
+              className={`hidden items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold tracking-wider md:inline-flex ${badgeConfig.classes}`}
               title={
                 connectionState === 'DISCONNECTED' && lastError
-                  ? `Polling http://${activeIp}/data (${lastError})`
+                  ? dataSource === 'SUPABASE'
+                    ? `Supabase Realtime (${lastError})`
+                    : `Polling http://${activeIp}/data (${lastError})`
                   : undefined
               }
             >
@@ -209,11 +254,11 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="relative z-10 mx-auto grid w-full max-w-[1680px] flex-1 grid-cols-1 gap-5 px-4 py-5 sm:px-6 lg:grid-cols-12 lg:items-stretch">
+      <main className="relative z-10 mx-auto grid w-full max-w-[1680px] flex-1 grid-cols-1 gap-4 px-3 py-4 sm:gap-5 sm:px-6 sm:py-5 lg:grid-cols-12 lg:items-stretch">
         {/* Centerpiece: Large Interactive 3D Helmet Viewport */}
-        <section className="relative flex min-h-[480px] flex-col overflow-hidden rounded-3xl border border-teal-400/20 bg-[#0d1215]/90 shadow-[0_0_45px_-18px_rgba(94,234,212,0.3)] backdrop-blur-xl sm:min-h-[560px] lg:col-span-7 lg:min-h-[calc(100vh-116px)]">
+        <section className="relative flex min-h-[380px] flex-col overflow-hidden rounded-2xl border border-teal-400/20 bg-[#0d1215]/90 shadow-[0_0_45px_-18px_rgba(94,234,212,0.3)] backdrop-blur-xl sm:min-h-[520px] sm:rounded-3xl lg:col-span-7 lg:min-h-[calc(100vh-116px)]">
           {/* Floating Status Banner */}
-          <div className="pointer-events-none absolute top-4 left-4 right-4 z-20 flex flex-wrap items-start justify-between gap-3">
+          <div className="pointer-events-none absolute top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-2 sm:top-4 sm:left-4 sm:right-4 sm:gap-3">
             <AnimatePresence mode="wait">
               <motion.div
                 key={`${alertUI.key}-${data.status}`}
@@ -230,19 +275,19 @@ export default function App() {
                     ? { repeat: Infinity, duration: 1.1, ease: 'easeInOut' }
                     : undefined,
                 }}
-                className={`pointer-events-auto flex items-center gap-3 rounded-2xl border px-4 py-2.5 backdrop-blur-xl ${alertUI.bannerClass}`}
+                className={`pointer-events-auto flex max-w-full items-center gap-2.5 rounded-xl border px-3 py-2 backdrop-blur-xl sm:gap-3 sm:rounded-2xl sm:px-4 sm:py-2.5 ${alertUI.bannerClass}`}
               >
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-black/25">
-                  <AlertIcon className="h-4.5 w-4.5" />
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-black/25 sm:h-8 sm:w-8 sm:rounded-xl">
+                  <AlertIcon className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className={`h-2 w-2 rounded-full ${alertUI.dotClass}`} />
-                    <span className="text-[10px] font-bold uppercase tracking-widest opacity-80">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 sm:gap-2">
+                    <span className={`h-1.5 w-1.5 shrink-0 rounded-full sm:h-2 sm:w-2 ${alertUI.dotClass}`} />
+                    <span className="truncate text-[9px] font-bold uppercase tracking-widest opacity-80 sm:text-[10px]">
                       {alertUI.label}
                     </span>
                   </div>
-                  <p className="font-display text-sm font-semibold tracking-wide sm:text-base">
+                  <p className="font-display truncate text-xs font-semibold tracking-wide sm:text-base">
                     {data.status}
                   </p>
                 </div>
@@ -250,44 +295,44 @@ export default function App() {
             </AnimatePresence>
 
             {/* Quick Sensor Legend / Disconnected Helper */}
-            <div className="pointer-events-auto flex flex-col items-end gap-2">
-              <div className="hidden items-center gap-3 rounded-xl border border-white/10 bg-slate-950/70 px-3 py-1.5 text-[11px] text-slate-300 backdrop-blur-md sm:flex">
-                <span className="flex items-center gap-1.5">
+            <div className="pointer-events-auto flex flex-col items-end gap-1.5 sm:gap-2">
+              <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-slate-950/75 px-2.5 py-1 text-[10px] text-slate-300 backdrop-blur-md sm:gap-3 sm:px-3 sm:py-1.5 sm:text-[11px]">
+                <span className="flex items-center gap-1">
                   <span
-                    className={`h-2 w-2 rounded-full ${
+                    className={`h-1.5 w-1.5 rounded-full sm:h-2 sm:w-2 ${
                       data.touch1 ? 'bg-emerald-400' : 'bg-slate-600'
                     }`}
                   />
                   T1
                 </span>
-                <span className="flex items-center gap-1.5">
+                <span className="flex items-center gap-1">
                   <span
-                    className={`h-2 w-2 rounded-full ${
+                    className={`h-1.5 w-1.5 rounded-full sm:h-2 sm:w-2 ${
                       data.touch2 ? 'bg-emerald-400' : 'bg-slate-600'
                     }`}
                   />
                   T2
                 </span>
                 <span className="h-3 w-px bg-white/10" />
-                <span className="flex items-center gap-1.5">
+                <span className="flex items-center gap-1">
                   <span
-                    className={`h-2 w-2 rounded-full ${
+                    className={`h-1.5 w-1.5 rounded-full sm:h-2 sm:w-2 ${
                       data.alcoholDetected ? 'bg-orange-400' : 'bg-teal-300/70'
                     }`}
                   />
-                  MQ-3
+                  MQ3
                 </span>
                 <span className="h-3 w-px bg-white/10" />
-                <span className="flex items-center gap-1.5">
+                <span className="flex items-center gap-1">
                   <span
-                    className={`h-2 w-2 rounded-full ${
+                    className={`h-1.5 w-1.5 rounded-full sm:h-2 sm:w-2 ${
                       data.accidentDetected ? 'bg-red-400' : 'bg-sky-400/80'
                     }`}
                   />
                   MPU
                 </span>
-                <span className="h-3 w-px bg-white/10" />
-                <span className="flex items-center gap-1.5">
+                <span className="hidden h-3 w-px bg-white/10 sm:inline-block" />
+                <span className="hidden items-center gap-1.5 sm:flex">
                   <span
                     className={`h-2 w-2 rounded-full ${
                       connectionState === 'LIVE'
@@ -299,22 +344,28 @@ export default function App() {
                   />
                   ESP32
                 </span>
-                <span className="h-3 w-px bg-white/10" />
-                <span className="text-slate-400">Drag to Orbit &bull; Scroll to Zoom</span>
+                <span className="hidden h-3 w-px bg-white/10 md:inline-block" />
+                <span className="hidden text-slate-400 md:inline">Drag to Orbit &bull; Scroll to Zoom</span>
               </div>
 
               {connectionState === 'DISCONNECTED' && !demoMode && (
-                <div className="flex items-center gap-2.5 rounded-xl border border-amber-500/30 bg-slate-950/85 px-3 py-1.5 text-xs text-slate-300 backdrop-blur-md">
-                  <Radio className="h-3.5 w-3.5 text-amber-400" />
+                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/30 bg-slate-950/85 px-2.5 py-1.5 text-[11px] text-slate-300 backdrop-blur-md sm:px-3 sm:text-xs">
+                  <Radio className="h-3.5 w-3.5 shrink-0 text-amber-400" />
                   <span>
-                    ESP32 offline at <code className="font-mono-tech text-amber-200">{activeIp}</code>
+                    {dataSource === 'SUPABASE'
+                      ? `Supabase reconnecting${lastError ? ` (${lastError})` : ''}`
+                      : (
+                        <>
+                          ESP32 offline at <code className="font-mono-tech text-amber-200">{activeIp}</code>
+                        </>
+                      )}
                   </span>
                   <button
                     type="button"
                     onClick={() => toggleDemoMode(true)}
-                    className="rounded-lg bg-cyan-500/20 px-2.5 py-1 text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-500/30"
+                    className="rounded-lg bg-teal-400/20 px-2 py-1 text-[10px] font-semibold text-teal-200 transition hover:bg-teal-400/30 sm:px-2.5 sm:text-[11px]"
                   >
-                    Enable Demo Mode
+                    Demo Mode
                   </button>
                 </div>
               )}
@@ -322,7 +373,7 @@ export default function App() {
           </div>
 
           {/* 3D Canvas */}
-          <div className="h-[460px] w-full flex-1 sm:h-[540px] lg:h-auto">
+          <div className="h-[380px] w-full flex-1 sm:h-[500px] lg:h-auto">
             <Helmet3D
               data={data}
               connectionState={connectionState}

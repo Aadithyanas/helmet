@@ -111,14 +111,14 @@ export default function TelemetryCards({
   const gyroSeries = motionHistory.map((m) => m.gyroMag);
 
   return (
-    <section className="grid h-full grid-cols-1 gap-4 sm:grid-cols-2">
+    <section className="grid h-full grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
       {/* 1. Helmet Fit (Dual Touch) */}
       <motion.div
         custom={0}
         initial="hidden"
         animate="visible"
         variants={cardVariants}
-        className={`relative flex flex-col justify-between rounded-2xl border p-5 backdrop-blur-xl transition-colors duration-300 ${
+        className={`relative flex flex-col justify-between rounded-2xl border p-4 backdrop-blur-xl transition-colors duration-300 sm:p-5 ${
           helmetWorn
             ? 'border-teal-400/40 bg-[#10171a]/80 shadow-[0_0_28px_-12px_rgba(94,234,212,0.45)]'
             : 'border-teal-400/15 bg-[#0f1418]/75'
@@ -214,7 +214,7 @@ export default function TelemetryCards({
         initial="hidden"
         animate="visible"
         variants={cardVariants}
-        className={`relative flex flex-col justify-between rounded-2xl border p-5 backdrop-blur-xl transition-colors duration-300 ${
+        className={`relative flex flex-col justify-between rounded-2xl border p-4 backdrop-blur-xl transition-colors duration-300 sm:p-5 ${
           isOverAlcoholThreshold
             ? 'border-orange-500/45 bg-orange-950/25 shadow-[0_0_32px_-10px_rgba(249,115,22,0.5)]'
             : 'border-teal-400/15 bg-[#0f1418]/75'
@@ -261,7 +261,7 @@ export default function TelemetryCards({
         </div>
 
         <div className="mt-4">
-          <div className="flex items-baseline justify-between">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <span className="font-mono-tech text-2xl font-bold text-slate-100">
                 {alcoholRaw.toLocaleString()}
@@ -315,7 +315,7 @@ export default function TelemetryCards({
         initial="hidden"
         animate="visible"
         variants={cardVariants}
-        className={`relative flex flex-col justify-between rounded-2xl border p-5 backdrop-blur-xl transition-colors duration-300 ${
+        className={`relative flex flex-col justify-between rounded-2xl border p-4 backdrop-blur-xl transition-colors duration-300 sm:p-5 ${
           accidentDetected
             ? 'border-red-500/50 bg-red-950/30 shadow-[0_0_36px_-10px_rgba(239,68,68,0.6)]'
             : 'border-teal-400/15 bg-[#0f1418]/75'

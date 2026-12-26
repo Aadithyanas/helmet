@@ -1163,11 +1163,16 @@ export default function Helmet3D({ data, connectionState = 'DISCONNECTED', alcoh
   const [showLabels, setShowLabels] = useState(true);
   const [vertexCount, setVertexCount] = useState(51319);
   const [resetNonce, setResetNonce] = useState(0);
+  const [initialCameraPos] = useState(() =>
+    typeof window !== 'undefined' && window.innerWidth < 640 ? [0.65, 0.36, 3.65] : DEFAULT_CAMERA_POS
+  );
 
   useEffect(() => {
     if (resetNonce === 0 || !controlsRef.current) return;
     const controls = controlsRef.current;
-    controls.object.position.set(...DEFAULT_CAMERA_POS);
+    const targetPos =
+      typeof window !== 'undefined' && window.innerWidth < 640 ? [0.65, 0.36, 3.65] : DEFAULT_CAMERA_POS;
+    controls.object.position.set(...targetPos);
     controls.target.set(0, -0.04, 0);
     controls.update();
   }, [resetNonce]);
@@ -1180,7 +1185,7 @@ export default function Helmet3D({ data, connectionState = 'DISCONNECTED', alcoh
       <Canvas
         shadows
         dpr={[1, 2]}
-        camera={{ position: DEFAULT_CAMERA_POS, fov: 38, near: 0.1, far: 50 }}
+        camera={{ position: initialCameraPos, fov: 38, near: 0.1, far: 50 }}
         gl={{
           antialias: true,
           alpha: true,
@@ -1279,40 +1284,40 @@ export default function Helmet3D({ data, connectionState = 'DISCONNECTED', alcoh
         </span>
       </div>
 
-      {/* Bottom-right Viewport Controls */}
-      <div className="pointer-events-auto absolute right-4 bottom-4 z-20 flex flex-wrap items-center justify-end gap-2">
+      {/* Bottom-right / Mobile-centered Viewport Controls */}
+      <div className="pointer-events-auto absolute right-2 bottom-2.5 left-2 z-20 flex flex-wrap items-center justify-center gap-1.5 sm:right-4 sm:bottom-4 sm:left-auto sm:justify-end sm:gap-2">
         <button
           type="button"
           onClick={() => setHoloMode((prev) => !prev)}
-          className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-semibold backdrop-blur-md transition active:scale-95 ${
+          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[10px] font-semibold backdrop-blur-md transition active:scale-95 sm:gap-1.5 sm:rounded-xl sm:px-3 sm:text-[11px] ${
             holoMode
               ? 'border-teal-400/45 bg-teal-500/15 text-teal-200 shadow-[0_0_16px_-6px_rgba(94,234,212,0.5)]'
               : 'border-white/10 bg-[#0c1114]/80 text-slate-300 hover:border-white/20 hover:text-white'
           }`}
           title="Toggle Hacker Hologram X-Ray vs Solid PBR"
         >
-          {holoMode ? <Eye className="h-3.5 w-3.5" /> : <Box className="h-3.5 w-3.5" />}
-          {holoMode ? 'Holo X-Ray' : 'Solid PBR'}
+          {holoMode ? <Eye className="h-3 w-3 sm:h-3.5 sm:w-3.5" /> : <Box className="h-3 w-3 sm:h-3.5 sm:w-3.5" />}
+          <span>{holoMode ? 'Holo' : 'Solid'}</span>
         </button>
 
         <button
           type="button"
           onClick={() => setShowLabels((prev) => !prev)}
-          className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-semibold backdrop-blur-md transition active:scale-95 ${
+          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[10px] font-semibold backdrop-blur-md transition active:scale-95 sm:gap-1.5 sm:rounded-xl sm:px-3 sm:text-[11px] ${
             showLabels
               ? 'border-teal-400/40 bg-teal-500/15 text-teal-200'
               : 'border-white/10 bg-[#0c1114]/80 text-slate-300 hover:border-white/20 hover:text-white'
           }`}
           title="Toggle 3D sensor callout labels"
         >
-          <Tag className="h-3.5 w-3.5" />
-          Labels
+          <Tag className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+          <span>Labels</span>
         </button>
 
         <button
           type="button"
           onClick={() => setAutoRotate((prev) => !prev)}
-          className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-semibold backdrop-blur-md transition active:scale-95 ${
+          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[10px] font-semibold backdrop-blur-md transition active:scale-95 sm:gap-1.5 sm:rounded-xl sm:px-3 sm:text-[11px] ${
             autoRotate
               ? 'border-teal-400/40 bg-teal-500/15 text-teal-200'
               : 'border-white/10 bg-[#0c1114]/80 text-slate-300 hover:border-white/20 hover:text-white'
@@ -1320,20 +1325,20 @@ export default function Helmet3D({ data, connectionState = 'DISCONNECTED', alcoh
           title="Toggle 3D auto-orbit"
         >
           <RotateCw
-            className={`h-3.5 w-3.5 ${autoRotate ? 'animate-spin' : ''}`}
+            className={`h-3 w-3 sm:h-3.5 sm:w-3.5 ${autoRotate ? 'animate-spin' : ''}`}
             style={{ animationDuration: '8s' }}
           />
-          Auto-Orbit
+          <span>Orbit</span>
         </button>
 
         <button
           type="button"
           onClick={() => setResetNonce((n) => n + 1)}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#0c1114]/80 px-3 py-1.5 text-[11px] font-semibold text-slate-300 backdrop-blur-md transition hover:border-white/20 hover:text-white active:scale-95"
+          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#0c1114]/80 px-2.5 py-1.5 text-[10px] font-semibold text-slate-300 backdrop-blur-md transition hover:border-white/20 hover:text-white active:scale-95 sm:gap-1.5 sm:rounded-xl sm:px-3 sm:text-[11px]"
           title="Reset camera angle"
         >
-          <RotateCcw className="h-3.5 w-3.5" />
-          Reset
+          <RotateCcw className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+          <span>Reset</span>
         </button>
       </div>
     </div>
